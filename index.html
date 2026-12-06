@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="cs" data-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vodováha</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: one narrow column. The vial is the instrument, readouts sit under it, the browser report is a plain table. */
+:root{--bg:#eceeea;--surface:#f9faf7;--ink:#17211c;--muted:#56645c;--line:#cdd4cd;--fluid:#d6e45e;--fluid-deep:#a9bd2a;--on-fluid:#1c2408;--accent:#b93a17;--on-accent:#fff;--good:#1b7d43;--warn:#935706;
+--display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow","Helvetica Neue",Arial,sans-serif;color-scheme:light}
+:root[data-mode="dark"]{--bg:#111512;--surface:#1a201c;--ink:#e7ece8;--muted:#98a69d;--line:#303b35;--fluid:#b4c53c;--fluid-deep:#83941f;--on-fluid:#141a05;--accent:#f0693f;--on-accent:#1a0a04;--good:#58c985;--warn:#e3a548;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body);-webkit-text-size-adjust:100%}
+main{max-width:480px;margin:0 auto;padding:20px 20px 40px;display:flex;flex-direction:column;gap:24px}
+h1,h2{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance;letter-spacing:.01em}
+p{margin:0}
+button{font:500 16px/1.2 var(--body);border-radius:8px;padding:12px 16px;cursor:pointer;border:1.5px solid var(--ink);background:transparent;color:var(--ink)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.top h1{font-size:40px;line-height:1}
+.top p{color:var(--muted);margin-top:4px}
+#themeBtn{padding:8px 12px;font-size:14px;border-color:var(--line);white-space:nowrap}
+</style>
+<header class="top">
+  <div>
+    <h1>Vodováha</h1>
+    <p>Náklon telefonu ve stupních a v milimetrech na metr.</p>
+  </div>
+  <button id="themeBtn" type="button" aria-pressed="false">Tmavý režim</button>
+</header>
+
+<style>
+.status{display:flex;flex-direction:column;gap:8px}
+.pill{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 10px;border-radius:999px;border:1.5px solid currentColor;font-weight:600;font-size:15px;color:var(--muted)}
+.pill::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+.pill[data-state="ok"]{color:var(--good)}
+.pill[data-state="blocked"]{color:var(--warn)}
+.pill[data-state="blocked"]::before{border-radius:2px}
+.status p{color:var(--muted);font-size:15px}
+</style>
+<section class="status" aria-live="polite">
+  <span class="pill" id="pill" data-state="wait">Čekám na senzor</span>
+  <p id="statusNote">Na iPhonu klepni na Zapnout senzory. Android posílá data bez ptaní, pokud je stránka smí dostat.</p>
+</section>
+
+<style>
+.stage{position:relative;width:min(100%,320px);aspect-ratio:1;margin:0 auto}
+.stage.demo{touch-action:none;cursor:grab}
+.dish{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 42% 36%,var(--fluid),var(--fluid-deep));border:3px solid var(--ink)}
+.ring{position:absolute;left:50%;top:50%;border-radius:50%;border:1px solid var(--on-fluid);opacity:.45;transform:translate(-50%,-50%)}
+.ring.r5{width:40%;height:40%}
+.ring.r10{width:80%;height:80%}
+.ring.target{width:21%;height:21%;border-width:2px;opacity:.9}
+.tick{position:absolute;left:50%;font:500 13px/1 var(--display);color:var(--on-fluid);transform:translate(-50%,-50%);background:var(--fluid);padding:1px 4px;border-radius:3px}
+.tick.t5{top:30%}
+.tick.t10{top:10%}
+.cross{position:absolute;background:var(--on-fluid);opacity:.3}
+.cross.h{left:6%;right:6%;top:50%;height:1px}
+.cross.v{top:6%;bottom:6%;left:50%;width:1px}
+.bubble{position:absolute;left:50%;top:50%;width:16%;height:16%;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 30%,#fff,rgba(255,255,255,.55));border:2px solid var(--on-fluid)}
+.vial{position:absolute;left:50%;top:50%;width:88%;height:22%;transform:translate(-50%,-50%);border-radius:999px;background:linear-gradient(var(--fluid),var(--fluid-deep));border:3px solid var(--ink)}
+.vial .mark{position:absolute;top:0;bottom:0;width:2px;background:var(--on-fluid)}
+.vial .mark.a{left:38.5%}
+.vial .mark.b{right:38.5%}
+.vial .bubble{width:19%;height:74%;border-radius:999px}
+.stage[data-pose="flat"] .vial,.stage[data-pose="edge"] .dish{display:none}
+.stage.level .bubble,.stage.level .ring.target{border-color:var(--good);box-shadow:0 0 0 3px var(--good)}
+.badge{position:absolute;left:0;top:0;font:600 13px/1 var(--body);padding:5px 8px;border-radius:4px;background:var(--ink);color:var(--bg)}
+.stage:not(.demo) .badge{display:none}
+.pose{text-align:center;color:var(--muted);font-size:15px;margin-top:12px}
+</style>
+<section>
+  <div class="stage demo" id="stage" data-pose="flat">
+    <div class="dish">
+      <span class="cross h"></span><span class="cross v"></span>
+      <span class="ring r10"></span><span class="ring r5"></span><span class="ring target"></span>
+      <span class="tick t10">10°</span><span class="tick t5">5°</span>
+      <span class="bubble" id="bubble" style="left:59.6%;top:54.4%"></span>
+    </div>
+    <div class="vial" id="vial">
+      <span class="mark a"></span><span class="mark b"></span>
+      <span class="bubble" id="vialBubble"></span>
+    </div>
+    <span class="badge">Ukázka</span>
+  </div>
+  <p class="pose" id="pose">Ukázka: bublinu posouváš prstem, senzor data neposílá.</p>
+</section>
+
+<style>
+.read{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile .label{font-size:14px;color:var(--muted)}
+.tile .num{font-size:44px;line-height:1.05;font-weight:600}
+.axes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px;color:var(--muted)}
+.axes b{color:var(--ink);font-family:var(--display);font-weight:600;font-size:18px;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:12px}
+.actions button{flex:1 1 150px}
+#startBtn{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+</style>
+<section class="read">
+  <div class="tile"><div class="label">Sklon</div><div class="num" id="outTotal">2,6°</div></div>
+  <div class="tile"><div class="label">Spád</div><div class="num" id="outSlope">46 mm/m</div></div>
+  <div class="axes" id="axes"><span>Vlevo–vpravo <b>+2,4°</b></span><span>Dopředu–dozadu <b>−1,1°</b></span></div>
+</section>
+<section class="actions">
+  <button id="startBtn" type="button">Zapnout senzory</button>
+  <button id="zeroBtn" type="button">Vynulovat</button>
+</section>
+
+<style>
+.diag h2{font-size:24px}
+.diag>p{color:var(--muted);font-size:15px;margin:4px 0 12px}
+.diag dl{margin:0;border-top:1px solid var(--line)}
+.diag .row{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.diag dt{color:var(--muted)}
+.diag dd{margin:0;text-align:right;font-weight:500;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+</style>
+<section class="diag">
+  <h2>Co hlásí prohlížeč</h2>
+  <p>Podle těchto řádků poznáš, kde se přístup k senzorům zastavil.</p>
+  <dl>
+    <div class="row"><dt>Zabezpečený kontext (HTTPS)</dt><dd id="dSecure">–</dd></div>
+    <div class="row"><dt>Stránka běží ve vloženém rámci</dt><dd id="dFrame">–</dd></div>
+    <div class="row"><dt>DeviceOrientationEvent</dt><dd id="dApi">–</dd></div>
+    <div class="row"><dt>Žádost o povolení (iOS)</dt><dd id="dPerm">–</dd></div>
+    <div class="row"><dt>Permissions Policy: accelerometer</dt><dd id="dPolA">–</dd></div>
+    <div class="row"><dt>Permissions Policy: gyroscope</dt><dd id="dPolG">–</dd></div>
+    <div class="row"><dt>Generic Sensor API (Accelerometer)</dt><dd id="dGs">–</dd></div>
+    <div class="row"><dt>Události deviceorientation</dt><dd id="dOri">–</dd></div>
+    <div class="row"><dt>Události devicemotion</dt><dd id="dMot">–</dd></div>
+    <div class="row"><dt>Zdroj dat</dt><dd id="dSrc">–</dd></div>
+  </dl>
+</section>
+
+</main>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var root=document.documentElement, RAD=Math.PI/180, RANGE=10, LEVEL=0.3;
+function cl(v){return v<-1?-1:v>1?1:v;}
+function fmt(v){return Math.abs(v).toFixed(1).replace(".",",");}
+function sgn(v){var a=Math.abs(v)<0.05;return (a?"":(v>0?"+":"−"))+fmt(v)+"°";}
+
+/* Theme: light unless the viewer picked dark earlier. */
+function setMode(m){
+  root.setAttribute("data-mode",m);
+  $("themeBtn").textContent=m==="dark"?"Světlý režim":"Tmavý režim";
+  $("themeBtn").setAttribute("aria-pressed",m==="dark"?"true":"false");
+  try{localStorage.setItem("vodovaha-mode",m);}catch(e){}
+}
+var saved=null;try{saved=localStorage.getItem("vodovaha-mode");}catch(e){}
+setMode(saved==="dark"?"dark":"light");
+$("themeBtn").addEventListener("click",function(){setMode(root.getAttribute("data-mode")==="dark"?"light":"dark");});
+
+/* State. "up" is the unit vector pointing away from the ground, in screen axes. */
+var stage=$("stage"), bubble=$("bubble"), vial=$("vial"), vialBubble=$("vialBubble");
+var up=[0,0,1], source="demo", lastSensor=-1e9, lastOri=-1e9, started=false, queued=false;
+var nOri=0, nOriNull=0, nMot=0, zero=null, raw={flat:true,tx:0,ty:0,dev:0};
+var HAS_ORI="DeviceOrientationEvent" in window, HAS_MOT="DeviceMotionEvent" in window;
+var NEEDS_ASK=HAS_ORI && typeof DeviceOrientationEvent.requestPermission==="function";
+var permState=NEEDS_ASK?"čeká na klepnutí":"není potřeba", gsState="nezkoušeno";
+
+function isLive(){return source!=="demo" && performance.now()-lastSensor<1500;}
+function screenAngle(){
+  var a=0;
+  try{
+    if(screen.orientation && typeof screen.orientation.angle==="number") a=screen.orientation.angle;
+    else if(typeof window.orientation==="number") a=window.orientation;
+  }catch(e){}
+  return a*RAD;
+}
+function set(src,x,y,z){
+  if(src===source && src!=="demo"){var k=0.18;up=[up[0]+(x-up[0])*k,up[1]+(y-up[1])*k,up[2]+(z-up[2])*k];}
+  else up=[x,y,z];
+  source=src;
+  if(src!=="demo") lastSensor=performance.now();
+  if(!queued){queued=true;requestAnimationFrame(render);}
+}
+function fromDevice(src,x,y,z){
+  var n=Math.sqrt(x*x+y*y+z*z); if(!n) return;
+  x/=n;y/=n;z/=n;
+  var s=screenAngle(), c=Math.cos(s), si=Math.sin(s);
+  set(src,x*c-y*si,x*si+y*c,z);
+}
+function onOri(e){
+  nOri++;
+  if(e.beta==null||e.gamma==null){nOriNull++;return;}
+  lastOri=performance.now();
+  var b=e.beta*RAD,g=e.gamma*RAD;
+  fromDevice("orientation",-Math.cos(b)*Math.sin(g),Math.sin(b),Math.cos(b)*Math.cos(g));
+}
+function onMot(e){
+  nMot++;
+  var a=e.accelerationIncludingGravity;
+  if(!a||a.x==null||a.y==null||a.z==null) return;
+  if(performance.now()-lastOri<1000) return;
+  var s=NEEDS_ASK?-1:1; /* Safari reports the opposite sign */
+  fromDevice("motion",a.x*s,a.y*s,a.z*s);
+}
+function attach(){
+  if(HAS_ORI) window.addEventListener("deviceorientation",onOri);
+  if(HAS_MOT) window.addEventListener("devicemotion",onMot);
+}
+
+function render(){
+  queued=false;
+  var x=up[0],y=up[1],z=up[2];
+  var flat=Math.abs(z)>0.82;
+  var tx=Math.asin(cl(x))/RAD, ty=Math.asin(cl(y))/RAD;
+  var ang=Math.atan2(x,y)/RAD, snap=Math.round(ang/90)*90, dev=ang-snap;
+  raw={flat:flat,tx:tx,ty:ty,dev:dev};
+  if(zero && zero.flat===flat){ if(flat){tx-=zero.tx;ty-=zero.ty;} else dev-=zero.dev; }
+  var total=flat?Math.sqrt(tx*tx+ty*ty):Math.abs(dev);
+  stage.setAttribute("data-pose",flat?"flat":"edge");
+  stage.classList.toggle("level",total<LEVEL);
+  if(flat){
+    var nx=tx/RANGE, ny=ty/RANGE, m=Math.sqrt(nx*nx+ny*ny);
+    if(m>1){nx/=m;ny/=m;}
+    bubble.style.left=(50+nx*40)+"%";
+    bubble.style.top=(50-ny*40)+"%";
+  }else{
+    vial.style.transform="translate(-50%,-50%) rotate("+snap+"deg)";
+    vialBubble.style.left=(50+cl(dev/RANGE)*38)+"%";
+  }
+  $("outTotal").textContent=fmt(total)+"°";
+  $("outSlope").textContent=Math.round(Math.tan(Math.min(total,89)*RAD)*1000)+" mm/m";
+  $("axes").innerHTML=flat
+    ? "<span>Vlevo–vpravo <b>"+sgn(tx)+"</b></span><span>Dopředu–dozadu <b>"+sgn(ty)+"</b></span>"
+    : "<span>Odchylka hrany od vodorovné <b>"+sgn(dev)+"</b></span>";
+  var live=isLive();
+  var where=flat?"Telefon leží na ploše":"Telefon stojí na hraně";
+  $("pose").textContent=live
+    ? where+(total<LEVEL?", je v rovině.":".")+(zero?" Měří se od vynulované polohy.":"")
+    : "Ukázka: bublinu posouváš prstem, senzor data neposílá.";
+}
+
+/* Demo: with no sensor data the bubble follows a finger, so the drawing can be checked. */
+var dragging=false;
+function demoAt(e){
+  if(isLive()) return;
+  var r=stage.getBoundingClientRect();
+  var nx=((e.clientX-r.left)/r.width-0.5)/0.4, ny=-((e.clientY-r.top)/r.height-0.5)/0.4;
+  var m=Math.sqrt(nx*nx+ny*ny); if(m>1){nx/=m;ny/=m;}
+  var x=Math.sin(nx*RANGE*RAD), y=Math.sin(ny*RANGE*RAD);
+  set("demo",x,y,Math.sqrt(1-x*x-y*y));
+}
+stage.addEventListener("pointerdown",function(e){dragging=true;try{stage.setPointerCapture(e.pointerId);}catch(err){}demoAt(e);});
+stage.addEventListener("pointermove",function(e){if(dragging)demoAt(e);});
+stage.addEventListener("pointerup",function(){dragging=false;});
+stage.addEventListener("pointercancel",function(){dragging=false;});
+
+/* Buttons */
+function ask(Ev){
+  return Ev.requestPermission().then(function(r){return r==="granted"?"povoleno":r==="denied"?"zamítnuto":String(r);},
+    function(e){return "chyba: "+(e&&e.name||"neznámá")+(e&&e.message?" ("+e.message+")":"");});
+}
+function tryGenericSensor(){
+  if(!("Accelerometer" in window)){gsState="prohlížeč ho nemá";return;}
+  try{
+    var s=new Accelerometer({frequency:10});
+    s.onerror=function(ev){gsState="chyba: "+(ev.error&&ev.error.name||"neznámá");};
+    s.onreading=function(){gsState="čte data";try{s.stop();}catch(e){}};
+    s.start(); gsState="spuštěno, čeká na data";
+  }catch(e){gsState="chyba: "+e.name;}
+}
+$("startBtn").addEventListener("click",function(){
+  started=true;
+  var p=Promise.resolve();
+  if(NEEDS_ASK){
+    permState="žádost odeslána";
+    p=ask(DeviceOrientationEvent).then(function(r){
+      permState=r;
+      if(HAS_MOT && typeof DeviceMotionEvent.requestPermission==="function") return ask(DeviceMotionEvent).then(function(r2){permState=r+" / pohyb: "+r2;});
+    });
+  }
+  p.then(function(){attach();tryGenericSensor();report();});
+});
+$("zeroBtn").addEventListener("click",function(){
+  zero=zero?null:{flat:raw.flat,tx:raw.tx,ty:raw.ty,dev:raw.dev};
+  $("zeroBtn").textContent=zero?"Zrušit vynulování":"Vynulovat";
+  render();
+});
+
+/* Browser report */
+function policy(name){
+  var p=document.permissionsPolicy||document.featurePolicy;
+  if(!p||typeof p.allowsFeature!=="function") return "prohlížeč to neprozradí";
+  try{return p.allowsFeature(name)?"povoleno":"blokováno";}catch(e){return "prohlížeč to neprozradí";}
+}
+var framed;try{framed=window.self!==window.top;}catch(e){framed=true;}
+var t0=performance.now();
+function report(){
+  var live=isLive(), pill=$("pill"), note=$("statusNote");
+  stage.classList.toggle("demo",!live);
+  if(live){
+    pill.setAttribute("data-state","ok");pill.textContent="Senzor posílá data";
+    note.textContent=source==="orientation"?"Náklon se počítá z událostí deviceorientation.":"Náklon se počítá z událostí devicemotion.";
+  }else if(!started && performance.now()-t0<2000){
+    pill.setAttribute("data-state","wait");pill.textContent="Čekám na senzor";
+  }else{
+    pill.setAttribute("data-state","blocked");pill.textContent="Senzor neposílá data";
+    note.textContent=started
+      ?"Ani po klepnutí na Zapnout senzory nepřišla žádná data. Podrobnosti jsou v tabulce dole."
+      :"Zatím nepřišla žádná data. Klepni na Zapnout senzory, na iPhonu je to nutné.";
+    if(source!=="demo"){source="demo";render();}
+  }
+  $("dSecure").textContent=window.isSecureContext?"ano":"ne";
+  $("dFrame").textContent=framed?"ano":"ne";
+  $("dApi").textContent=HAS_ORI?"k dispozici":"chybí";
+  $("dPerm").textContent=permState;
+  $("dPolA").textContent=policy("accelerometer");
+  $("dPolG").textContent=policy("gyroscope");
+  $("dGs").textContent=gsState;
+  $("dOri").textContent=nOri+(nOriNull?" (z toho "+nOriNull+" bez hodnot)":"");
+  $("dMot").textContent=String(nMot);
+  $("dSrc").textContent=live?(source==="orientation"?"deviceorientation":"devicemotion"):"ukázka";
+}
+
+/* Open on a marked sample tilt; real data replaces it as soon as it arrives. */
+var sx=Math.sin(2.4*RAD), sy=Math.sin(-1.1*RAD);
+up=[sx,sy,Math.sqrt(1-sx*sx-sy*sy)];
+attach();
+render();
+report();
+setInterval(report,400);
+})();
+</script>
+</body>
+</html>

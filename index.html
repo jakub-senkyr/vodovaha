@@ -232,7 +232,7 @@ function render(){
     bubble.style.left=(50+nx*40)+"%";
     bubble.style.top=(50-ny*40)+"%";
   }else{
-    vial.style.transform="translate(-50%,-50%) rotate("+snap+"deg)";
+    vial.style.transform="translate(-50%,-50%) rotate("+(snap+90)+"deg)";
     vialBubble.style.left=(50+cl(dev/RANGE)*38)+"%";
   }
   $("outTotal").textContent=fmt(total)+"°";
